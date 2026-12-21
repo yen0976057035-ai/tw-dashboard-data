@@ -38,7 +38,25 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add extra.json
-          git diff --staged --quiet || git commit -m "Update extra.json $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git pull --rebase origin "${GITHUB_REF_NAME}" || true
-          git push
+          cp extra.json /tmp/extra.new.json
+          for i in 1 2 3 4 5; do
+            git fetch origin "${GITHUB_REF_NAME}"
+            git reset --hard "origin/${GITHUB_REF_NAME}"
+            # 只在新資料比遠端新時才覆蓋，避免兩個同時進來的工作互相蓋掉
+            python - <<'PY'
+          import json, os
+          new = json.load(open('/tmp/extra.new.json'))
+          try:
+              old = json.load(open('extra.json'))
+          except Exception:
+              old = {}
+          if str(new.get('updated_at', '')) >= str(old.get('updated_at', '')):
+              open('extra.json', 'w', encoding='utf-8').write(open('/tmp/extra.new.json', encoding='utf-8').read())
+          PY
+            git add extra.json
+            if git diff --staged --quiet; then echo "no change"; exit 0; fi
+            git commit -m "Update extra.json $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            echo "push failed, retry $i"; sleep $((i * 3))
+          done
+          exit 1
