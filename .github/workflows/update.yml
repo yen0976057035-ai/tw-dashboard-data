@@ -1,16 +1,12 @@
-name: Update extra.json (盤中每30分＋收盤後)
+name: Update extra.json (盤中每15分＋收盤後)
 
 on:
   schedule:
-    # 台北時間，週一到週五。避開整點（GitHub 在整點最容易延遲或漏跑）。
-    # 09:05～13:35 每 30 分
-    - cron: '5,35 9-13 * * 1-5'
-      timezone: Asia/Taipei
-    # 收盤後兩次（13:30 收盤；13:50 取得收盤價、14:20 補一次）
-    - cron: '50 13 * * 1-5'
-      timezone: Asia/Taipei
-    - cron: '20 14 * * 1-5'
-      timezone: Asia/Taipei
+    # 一律用 UTC 寫（台北時間 = UTC+8），不依賴 timezone 欄位。避開整點。
+    # 台北 09:05～13:50，每 15 分鐘（UTC 01:05～05:50）
+    - cron: '5,20,35,50 1-5 * * 1-5'
+    # 台北 14:20 補一次收盤後（UTC 06:20）
+    - cron: '20 6 * * 1-5'
   workflow_dispatch:   # 允許手動觸發
 
 permissions:
