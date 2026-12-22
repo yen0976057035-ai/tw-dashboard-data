@@ -6,6 +6,21 @@ from datetime import datetime, timezone, timedelta
 import traceback
 
 
+def carried_close(data_date):
+    """上一個交易日的正式收盤：從已存的 extra.json 取（只採用 14:15 之後抓到、且日期早於今天的那筆）。"""
+    try:
+        with open("extra.json", encoding="utf-8") as f:
+            old = json.load(f)
+        t = old["taiex"]
+        od = t.get("data_date")
+        hm = old["updated_at"][11:16]
+        if od and od < data_date and hm >= "14:15":
+            return round(float(t["price"]), 2), od
+    except Exception:
+        pass
+    return None
+
+
 def get_taiex():
     """抓取加權指數 (^TWII)。失敗回傳 None。"""
     ticker = yf.Ticker("^TWII")
@@ -21,6 +36,16 @@ def get_taiex():
 
     price = round(float(latest["Close"]), 2)
     prev_close = round(float(prev["Close"]), 2)
+
+    # 這一筆資料屬於哪個交易日（不是檔案產生的時間）
+    idx0 = hist.index[-1]
+    dd = idx0.strftime("%Y-%m-%d") if hasattr(idx0, "strftime") else str(idx0)[:10]
+    # Yahoo 有時漏掉前一天的日K，昨收會變成更早一天的收盤。
+    # 以我們自己存下的「上一個交易日 14:15 後的正式收盤」為準。
+    cc = carried_close(dd)
+    if cc and abs(cc[0] - prev_close) > 0.02:
+        print(f"昨收修正：Yahoo 給 {prev_close}，改用已存的 {cc[1]} 正式收盤 {cc[0]}")
+        prev_close = cc[0]
     change = round(price - prev_close, 2)
     change_pct = round((change / prev_close) * 100, 2) if prev_close else 0
 
