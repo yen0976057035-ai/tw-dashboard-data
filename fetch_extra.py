@@ -7,15 +7,19 @@ import traceback
 
 
 def carried_close(data_date):
-    """上一個交易日的正式收盤：從已存的 extra.json 取（只採用 14:15 之後抓到、且日期早於今天的那筆）。"""
+    """上一個交易日的正式收盤 (close, date)。整天每次執行都要拿得到，所以會寫回 extra.json 的 last_close 欄位。"""
     try:
         with open("extra.json", encoding="utf-8") as f:
             old = json.load(f)
         t = old["taiex"]
         od = t.get("data_date")
-        hm = old["updated_at"][11:16]
-        if od and od < data_date and hm >= "14:15":
+        # 情況一：已存的是前一交易日 14:15 後抓到的正式收盤
+        if od and od < data_date and old["updated_at"][11:16] >= "14:15":
             return round(float(t["price"]), 2), od
+        # 情況二：當天稍後的執行，沿用本日第一次記下的 last_close
+        lc = old.get("last_close")
+        if lc and lc["date"] < data_date:
+            return round(float(lc["close"]), 2), lc["date"]
     except Exception:
         pass
     return None
@@ -43,6 +47,11 @@ def get_taiex():
     # Yahoo 有時漏掉前一天的日K，昨收會變成更早一天的收盤。
     # 以我們自己存下的「上一個交易日 14:15 後的正式收盤」為準。
     cc = carried_close(dd)
+    # 若 Yahoo 的前一筆日期比我們存的還新，代表存的是舊資料，以 Yahoo 為準
+    pidx = hist.index[-2] if len(hist) >= 2 else None
+    pdd = pidx.strftime("%Y-%m-%d") if pidx is not None else ""
+    if cc and pdd > cc[1]:
+        cc = None
     if cc and abs(cc[0] - prev_close) > 0.02:
         print(f"昨收修正：Yahoo 給 {prev_close}，改用已存的 {cc[1]} 正式收盤 {cc[0]}")
         prev_close = cc[0]
@@ -65,6 +74,7 @@ def get_taiex():
         "low": round(float(latest["Low"]), 2),
         "volume": int(latest["Volume"]) if "Volume" in latest else None,
         "data_date": data_date,
+        "_last_close": {"date": cc[1], "close": cc[0]} if cc else None,
     }
 
 
@@ -99,6 +109,7 @@ def main():
         print("三次都失敗，不更新 extra.json")
         sys.exit(1)
 
+    last_close = taiex.pop("_last_close", None)
     now = datetime.now(taipei)
     data = {
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
@@ -106,6 +117,8 @@ def main():
         "source": "Yahoo Finance (^TWII)",
         "taiex": taiex,
     }
+    if last_close:
+        data["last_close"] = last_close
 
     with open("extra.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
