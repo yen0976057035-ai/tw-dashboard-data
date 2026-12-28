@@ -89,6 +89,16 @@ def sane(t):
         return False
 
 
+def no_new_data(data_date, today):
+    """Yahoo 給的不是今天的資料，且沒有比已存的新：不要覆蓋 extra.json。"""
+    try:
+        with open("extra.json", encoding="utf-8") as f:
+            od = json.load(f)["taiex"].get("data_date")
+    except Exception:
+        return False
+    return bool(od) and data_date != today and data_date <= od
+
+
 def main():
     taipei = timezone(timedelta(hours=8))
     taiex = None
@@ -111,6 +121,11 @@ def main():
 
     last_close = taiex.pop("_last_close", None)
     now = datetime.now(taipei)
+
+    # 開盤初期 Yahoo 還停在前一天、或假日時，保留原檔（不改時間、不蓋掉前一天收盤）
+    if no_new_data(taiex["data_date"], now.strftime("%Y-%m-%d")):
+        print(f"沒有新資料（Yahoo 最新為 {taiex['data_date']}），不更新 extra.json")
+        return
     data = {
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "updated_at_iso": now.isoformat(),
