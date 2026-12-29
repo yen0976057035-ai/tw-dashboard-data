@@ -16,6 +16,7 @@ GROUPS = {
     "半導體": ["2330", "2454", "2303", "3711", "2379", "3034", "3443", "3661", "2344", "2408", "3583", "6488", "5347", "3131"],
     "ABF": ["3037", "8046", "3189", "4958"],
 }
+OTC = ["6188", "6690", "5410", "6488", "5347", "3131"]
 TWSE = "https://www.twse.com.tw/rwd/zh"
 TPEX = "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes"
 COMMON = re.compile(r"^[1-9]\d{3}$")
@@ -96,6 +97,25 @@ def taiex(dates):
     return [out[d] for d in dates]
 
 
+def otc_history():
+    """上櫃成分股的歷史收盤改用 Yahoo（櫃買網站連續查詢會擋 GitHub）。"""
+    import yfinance as yf
+
+    out = {}
+    for code in OTC:
+        h = yf.Ticker(code + ".TWO").history(period="6mo").dropna(subset=["Close"])
+        if h.empty:
+            raise RuntimeError("Yahoo 沒有資料: " + code)
+        prev = None
+        for ts, row in h.iterrows():
+            close = float(row["Close"])
+            if prev:
+                out.setdefault(ts.date(), {})[code] = (close, 0.0, close - prev, code, None)
+            prev = close
+        time.sleep(1)
+    return out
+
+
 def collect(today):
     days, d, tries = [], today, 0
     while len(days) < DAYS and tries < 130:
@@ -103,14 +123,19 @@ def collect(today):
         if d.weekday() < 5:
             a = twse_day(d)
             if a:
-                b = tpex_day(d)
-                if b:
-                    days.append((d, {**b, **a}, set(b)))
+                days.append((d, a))
         d -= timedelta(days=1)
     if len(days) < DAYS:
         raise RuntimeError(f"只抓到 {len(days)} 天")
     days.reverse()
-    return days
+    latest, rows = days[-1]
+    b = tpex_day(latest)
+    if not b:
+        raise RuntimeError(f"櫃買 {latest} 資料還沒出來")
+    hist = otc_history()
+    out = [(d, {**hist.get(d, {}), **a}, set(OTC)) for d, a in days[:-1]]
+    out.append((latest, {**b, **rows}, set(b)))
+    return out
 
 
 def series(days, code):
