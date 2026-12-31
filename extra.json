@@ -1,22 +1,22 @@
 {
-  "updated_at": "2026-12-30 15:34:03",
-  "updated_at_iso": "2026-12-30T15:34:03.271596+08:00",
+  "updated_at": "2026-12-31 09:20:40",
+  "updated_at_iso": "2026-12-31T09:20:40.446983+08:00",
   "source": "Yahoo Finance (^TWII)",
   "taiex": {
     "symbol": "^TWII",
     "name": "加權指數",
-    "price": 39075.91,
-    "prev_close": 38774.44,
-    "change": 301.47,
-    "change_pct": 0.78,
-    "open": 38718.55,
-    "high": 39122.56,
-    "low": 38373.31,
+    "price": 38520.82,
+    "prev_close": 39075.91,
+    "change": -555.09,
+    "change_pct": -1.42,
+    "open": 38903.94,
+    "high": 38903.94,
+    "low": 38520.15,
     "volume": 0,
-    "data_date": "2026-12-30"
+    "data_date": "2026-12-31"
   },
   "last_close": {
-    "date": "2026-12-29",
-    "close": 38774.44
+    "date": "2026-12-30",
+    "close": 39075.91
   }
 }
